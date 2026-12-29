@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "10070508184048061957"
+      "templateHash": "18016797646054174203"
     }
   },
   "functions": [
@@ -366,6 +366,27 @@
         "func"
       ]
     },
+    "keyReader": {
+      "type": "Microsoft.Authorization/roleDefinitions",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, variables('funcName'), 'key-reader')]",
+      "properties": {
+        "roleName": "[format('{0} key reader', variables('funcName'))]",
+        "description": "Lets the Procedure Intelligence app read its own function key.",
+        "type": "CustomRole",
+        "assignableScopes": [
+          "[resourceGroup().id]"
+        ],
+        "permissions": [
+          {
+            "actions": [
+              "Microsoft.Web/sites/host/listkeys/action"
+            ],
+            "notActions": []
+          }
+        ]
+      }
+    },
     "selfAccess": {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
@@ -374,10 +395,11 @@
       "properties": {
         "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
-        "roleDefinitionId": "[__bicep.roleId('de139f84-1756-47ae-9be6-808fbbe84772')]"
+        "roleDefinitionId": "[resourceId('Microsoft.Authorization/roleDefinitions', guid(resourceGroup().id, variables('funcName'), 'key-reader'))]"
       },
       "dependsOn": [
-        "func"
+        "func",
+        "keyReader"
       ]
     },
     "code": {

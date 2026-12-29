@@ -166,14 +166,25 @@ resource aiAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// The app reads its own function key, to write it into the App Configuration list. Scope: this one app only.
+// The app reads its own function key, to write it into the App Configuration list. Nothing else is allowed.
+resource keyReader 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
+  name: guid(resourceGroup().id, funcName, 'key-reader')
+  properties: {
+    roleName: '${funcName} key reader'
+    description: 'Lets the Procedure Intelligence app read its own function key.'
+    type: 'CustomRole'
+    assignableScopes: [ resourceGroup().id ]
+    permissions: [ { actions: [ 'Microsoft.Web/sites/host/listkeys/action' ], notActions: [] } ]
+  }
+}
+
 resource selfAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: func
   name: guid(func.id, 'self')
   properties: {
     principalId: func.identity.principalId
     principalType: 'ServicePrincipal'
-    roleDefinitionId: roleId('de139f84-1756-47ae-9be6-808fbbe84772') // Website Contributor
+    roleDefinitionId: keyReader.id
   }
 }
 
