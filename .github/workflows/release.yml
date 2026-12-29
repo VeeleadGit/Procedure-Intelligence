@@ -1,0 +1,26 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Tag and repo match release.json
+        run: |
+          test "$(jq -r .tag infra/release.json)" = "$GITHUB_REF_NAME"
+          test "$(jq -r .repo infra/release.json)" = "$GITHUB_REPOSITORY"
+      - name: Tests
+        run: pip install -r src/requirements.txt && python -m unittest discover -s tests
+      - name: Build app.zip
+        run: |
+          pip install -r src/requirements.txt --target src/.python_packages/lib/site-packages --platform manylinux2014_x86_64 --only-binary=:all:
+          cd src && zip -qr ../app.zip . -x '*/__pycache__/*'
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" app.zip --title "$GITHUB_REF_NAME" --generate-notes

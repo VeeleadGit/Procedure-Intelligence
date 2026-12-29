@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": { "isWizard": false, "basics": { "location": { "label": "Region", "visible": true } } },
+    "basics": [
+      {
+        "name": "siteUrl", "type": "Microsoft.Common.TextBox", "label": "SharePoint site address",
+        "placeholder": "https://contoso.sharepoint.com/sites/Procedures",
+        "toolTip": "The site where the Procedure Intelligence app is installed. Copy only the site address, not a page or list.",
+        "constraints": { "required": true, "regex": "^https://[a-zA-Z0-9-]+\\.sharepoint\\.com/(sites|teams)/[^/?#]+/?$",
+          "validationMessage": "Enter the site address only, for example https://contoso.sharepoint.com/sites/Procedures" }
+      },
+      {
+        "name": "appName", "type": "Microsoft.Common.TextBox", "label": "Short name", "defaultValue": "procintel",
+        "toolTip": "Used in the name of every Azure resource.",
+        "constraints": { "required": true, "regex": "^[a-z0-9]{3,12}$", "validationMessage": "3 to 12 lowercase letters or digits." }
+      }
+    ],
+    "steps": [
+      {
+        "name": "ai", "label": "AI and scanning",
+        "elements": [
+          {
+            "name": "models", "type": "Microsoft.Solutions.ArmApiControl",
+            "request": { "method": "GET", "path": "[concat(subscription().id, '/providers/Microsoft.CognitiveServices/locations/', location(), '/models?api-version=2024-10-01')]" }
+          },
+          {
+            "name": "model", "type": "Microsoft.Common.DropDown", "label": "AI model", "defaultValue": "gpt-5-mini (2025-08-07)",
+            "toolTip": "Models available in the region you picked. Procedure Intelligence is tested with gpt-5-mini.",
+            "constraints": { "required": true,
+              "allowedValues": "[map(filter(steps('ai').models.value, (m) => and(equals(m.kind, 'OpenAI'), equals(m.model.capabilities.chatCompletion, 'true'), equals(m.model.lifecycleStatus, 'GenerallyAvailable'), not(contains(m.model.name, 'audio')), not(contains(m.model.name, 'realtime')), not(contains(m.model.name, 'router')), not(contains(m.model.name, 'nano')))), (m) => parse(concat('{\"label\":\"', m.model.name, ' (', m.model.version, ')\",\"value\":\"', m.model.name, '|', m.model.version, '\"}')))]" }
+          },
+          {
+            "name": "capacity", "type": "Microsoft.Common.Slider", "label": "AI capacity (thousand tokens per minute)",
+            "min": 10, "max": 300, "defaultValue": 100, "showStepMarkers": false,
+            "toolTip": "A speed limit, not a price. You pay only for what is used."
+          },
+          {
+            "name": "quota", "type": "Microsoft.Common.InfoBox", "visible": true,
+            "options": { "style": "Info", "text": "Free trial subscriptions have no AI quota. If you get a quota error, lower the capacity or pick another region." }
+          },
+          {
+            "name": "hourlyScan", "type": "Microsoft.Common.CheckBox", "label": "Scan the whole Procedures library every hour",
+            "toolTip": "Off: documents are processed only when the SharePoint app asks. On: every document already in the library is processed too, which uses AI."
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "location": "[location()]",
+      "siteUrl": "[basics('siteUrl')]",
+      "appName": "[basics('appName')]",
+      "modelName": "[first(split(steps('ai').model, '|'))]",
+      "modelVersion": "[last(split(steps('ai').model, '|'))]",
+      "modelCapacity": "[steps('ai').capacity]",
+      "hourlyScan": "[steps('ai').hourlyScan]"
+    }
+  }
+}
