@@ -8,7 +8,8 @@
 | `infra/main.bicep` | The template source |
 | `infra/azuredeploy.json` | The compiled template that the button opens |
 | `infra/createUiDefinition.json` | The form in the Azure portal |
-| `infra/site-access.ps1` | Gives the app access to one SharePoint site (`Check`, `Grant`, `Undo`) |
+| `infra/site-access.ps1` | Optional: limits the app to one SharePoint site (`Check`, `Grant`, `Undo`) |
+| `infra/bicepconfig.json` | Turns on Microsoft Graph in the template |
 | `infra/release.json` | Repo name and version |
 | `src/` | The Azure Functions code (Python 3.11) |
 | `tests/` | Automated tests |
@@ -34,7 +35,8 @@
 | Storage account | Holds the code package and timer state; no access keys |
 | Azure OpenAI with one model | Reads documents and conversations; no API keys |
 | Application Insights and Log Analytics | Logs, kept 30 days |
-| Role assignments and one small custom role | Let the app use its own storage, AI, logs and function key, and nothing else |
+| Role assignments and one small custom role | Let the app use its own storage, AI, logs and function key |
+| Microsoft Graph permission `Sites.ReadWrite.All` | Lets the app read and write SharePoint |
 
 ## Functions
 
@@ -45,16 +47,19 @@
 | `suggest_resolution_trigger` | `POST /api/suggest_resolution` | Suggested procedure change |
 | `setup_check` | `GET /api/setup/check` | What is ready and what is missing |
 | `process_library_hourly` | Every hour | Library scan, only if switched on |
-| `finish_setup_timer` | Every 5 minutes | Writes App Configuration once access is granted, and again if the key changes |
+| `finish_setup_timer` | Every 5 minutes | Tests SharePoint, lists and AI, then writes App Configuration; writes again if the key changes |
 
 ## Security
 - No passwords or secrets in the form, the repo or the app settings. The app signs in with its own Azure identity.
-- SharePoint access is limited to one site (`Sites.Selected`, role `manage`, needed to add the `AIProcessed` column).
+- `Sites.ReadWrite.All` covers every site in the tenant, although the code uses only one. A customer who does not accept
+  that can run `infra/site-access.ps1 -Mode Grant` afterwards: it switches the app to `Sites.Selected` for one site.
+- The app has no email permission, because no function reads or sends email.
 - The function key is stored in App Configuration, because the SharePoint app reads it there. Limit who can read that list.
 
-## Why there is a second step
-SharePoint access is a Microsoft Entra permission, not an Azure resource. Only a Global Administrator can give it, and
-granting it inside a template is unreliable, so it is one separate command.
+## Why a Global Administrator must deploy
+The template grants a Microsoft Entra permission. Entra ID accepts that only from a Global Administrator (or Privileged Role
+Administrator) in the Azure portal. For anyone else the deployment ends as **Failed** at `sharePointAccess`.
+Starting the deployment from SPFx code does not work either, even for a Global Administrator. SPFx must open the portal URL.
 
 ## Publishing a version
 1. Change `tag` in `infra/release.json` (and `repo` if the repo moves), and the links in `README.md`.

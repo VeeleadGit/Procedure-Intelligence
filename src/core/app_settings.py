@@ -4,7 +4,7 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 import requests
 from core import config
 from core.ai_pipeline import AIPipeline
@@ -14,7 +14,7 @@ from core.identity import managed_identity_token
 GRAPH = "https://graph.microsoft.com/v1.0"
 SETUP_ROW = "azureSetup"
 
-# Columns the code reads or writes. AIProcessed is created here when it is missing.
+# Columns the code reads or writes. SPFx creates them.
 REQUIRED_COLUMNS = {
     config.PROCEDURES_LIBRARY: ["AIProcessed"],
     config.PROCEDURE_STEPS_LIST: ["PI_StepId", "PI_ProcedureId", "PI_Revision", "PI_StepNo", "PI_DisplayOrder", "PI_RowType",
@@ -71,8 +71,9 @@ def _merge_row(graph: GraphService, rows: Dict[str, Dict[str, Any]], key: str, c
     return True
 
 
-def save_app_settings(graph: GraphService) -> str:
-    """Fill App Configuration with this app's URLs and key. Safe to run again and again."""
+def save_app_settings(graph: GraphService, test_ai: Callable[[], Any]) -> str:
+    """Fill App Configuration with this app's URLs and key. Safe to run again and again.
+    A new install is saved only after test_ai passes."""
     if not config.FUNCTION_APP_RESOURCE_ID:
         raise RuntimeError("FUNCTION_APP_RESOURCE_ID is not set, so this app cannot save its own settings.")
     rows = _read_rows(graph)
@@ -81,6 +82,8 @@ def save_app_settings(graph: GraphService) -> str:
     if setup.get("installedAt", "") > config.INSTALLED_AT:
         return f"Not saved: a newer install ({setup.get('functionAppName')}) is connected to this site."
 
+    if setup.get("installedAt") != config.INSTALLED_AT:
+        test_ai()
     base = f"https://{os.environ['WEBSITE_HOSTNAME']}/api"
     key = _own_function_key()
     changed = [
@@ -102,10 +105,6 @@ def _check_columns(graph: GraphService, path: str) -> str:
     resp = requests.get(url + "?$top=500", headers=graph._headers(), timeout=30)
     resp.raise_for_status()
     missing = [c for c in REQUIRED_COLUMNS[path] if c not in {x["name"] for x in resp.json()["value"]}]
-    if missing == ["AIProcessed"]:
-        requests.post(url, headers=graph._headers(), timeout=30,
-                      json={"name": "AIProcessed", "displayName": "AI Processed", "text": {}}).raise_for_status()
-        return "Found. Added the AI Processed column."
     if missing:
         raise RuntimeError(f"Missing columns: {', '.join(missing)}. Run the setup in the Procedure Intelligence SharePoint app first.")
     return "Found, with all columns."
@@ -114,7 +113,7 @@ def _check_columns(graph: GraphService, path: str) -> str:
 def _explain(error: Exception) -> str:
     status = getattr(getattr(error, "response", None), "status_code", None)
     if status in (401, 403):
-        return "Permission is not active yet. Run site-access.ps1 if you have not, then wait 5 to 10 minutes."
+        return "Permission is not active yet. A Global Administrator must deploy the template. If one did, wait: it can take a while to start."
     if status:
         return f"The service answered with error {status}. Details are in Application Insights."
     return str(error) if isinstance(error, (RuntimeError, LookupError, ValueError)) else "Failed. Details are in Application Insights."
@@ -137,7 +136,7 @@ def finish_setup(include_ai: bool) -> Dict[str, Any]:
     if run("SharePoint site access", lambda: f"Connected ({graph.site_id.split(',')[0]})."):
         columns_ok = [run(path, lambda p=path: _check_columns(graph, p)) for path in REQUIRED_COLUMNS]
         if all(columns_ok):
-            run("App settings saved to SharePoint", lambda: save_app_settings(graph))
+            run("App settings saved to SharePoint", lambda: save_app_settings(graph, lambda: AIPipeline().check()))
     if include_ai:
         run("AI model", lambda: AIPipeline().check())
     return {"ready": all(c["ok"] for c in checks), "version": config.TEMPLATE_VERSION, "checks": checks}

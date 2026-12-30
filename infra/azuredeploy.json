@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "7031556183344627711"
+      "templateHash": "10838364669856292334"
     }
   },
   "functions": [
@@ -90,15 +90,15 @@
   "variables": {
     "$fxv#0": {
       "repo": "VeeleadGit/Procedure-Intelligence",
-      "tag": "v1.0.0"
+      "tag": "v1.1.0"
     },
     "$fxv#1": {
       "repo": "VeeleadGit/Procedure-Intelligence",
-      "tag": "v1.0.0"
+      "tag": "v1.1.0"
     },
     "$fxv#2": {
       "repo": "VeeleadGit/Procedure-Intelligence",
-      "tag": "v1.0.0"
+      "tag": "v1.1.0"
     },
     "release": "[variables('$fxv#0')]",
     "site": "[if(endsWith(parameters('siteUrl'), '/'), substring(parameters('siteUrl'), 0, sub(length(parameters('siteUrl')), 1)), parameters('siteUrl'))]",
@@ -112,6 +112,12 @@
       "974c5e8b-45b9-4653-ba55-5f855dd0fb88",
       "0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3"
     ]
+  },
+  "imports": {
+    "microsoftGraphV1": {
+      "provider": "MicrosoftGraph",
+      "version": "1.0.0"
+    }
   },
   "resources": {
     "storage::blobs::container": {
@@ -402,6 +408,27 @@
         "keyReader"
       ]
     },
+    "graph": {
+      "existing": true,
+      "import": "microsoftGraphV1",
+      "type": "Microsoft.Graph/servicePrincipals@v1.0",
+      "properties": {
+        "appId": "00000003-0000-0000-c000-000000000000"
+      }
+    },
+    "sharePointAccess": {
+      "import": "microsoftGraphV1",
+      "type": "Microsoft.Graph/appRoleAssignedTo@v1.0",
+      "properties": {
+        "appRoleId": "9492366f-7969-46a4-8d15-ed1a20078fff",
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
+        "resourceId": "[reference('graph').id]"
+      },
+      "dependsOn": [
+        "func",
+        "graph"
+      ]
+    },
     "code": {
       "type": "Microsoft.Web/sites/extensions",
       "apiVersion": "2024-04-01",
@@ -415,18 +442,15 @@
         "func",
         "logAccess",
         "selfAccess",
+        "sharePointAccess",
         "storageAccess"
       ]
     }
   },
   "outputs": {
-    "step1_accessCommand": {
+    "whatHappensNext": {
       "type": "string",
-      "value": "[format('iwr https://raw.githubusercontent.com/{0}/{1}/infra/site-access.ps1 -OutFile site-access.ps1; powershell -ExecutionPolicy Bypass -File .\\site-access.ps1 -Mode Grant -SiteUrl \"{2}\" -FunctionAppName \"{3}\" -Identity {4} -TenantId {5}', variables('release').repo, variables('release').tag, variables('site'), variables('funcName'), reference('func', '2024-04-01', 'full').identity.principalId, tenant().tenantId)]"
-    },
-    "step2_whatHappensNext": {
-      "type": "string",
-      "value": "[format('Within about 15 minutes the app fills in plantAi, AIExtract and azureSetup in {0}/Lists/AppConfiguration', variables('site'))]"
+      "value": "[format('Nothing else to run. Within about 15 minutes the app tests itself and fills in plantAi, AIExtract and azureSetup in {0}/Lists/AppConfiguration', variables('site'))]"
     },
     "apiBaseUrl": {
       "type": "string",

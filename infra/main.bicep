@@ -1,4 +1,7 @@
-// Procedure Intelligence backend. Azure resources only: SharePoint access is granted afterwards with site-access.ps1.
+// Procedure Intelligence backend. Deploy from the Azure portal as a Global Administrator: the template also grants the
+// app its SharePoint permission, and Entra ID refuses that for anyone else.
+extension microsoftGraphV1
+
 @description('Short name used in every resource name.')
 @minLength(3)
 @maxLength(12)
@@ -188,15 +191,26 @@ resource selfAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// SharePoint read and write (Sites.ReadWrite.All), the only Microsoft Graph permission the code uses.
+resource graph 'Microsoft.Graph/servicePrincipals@v1.0' existing = {
+  appId: '00000003-0000-0000-c000-000000000000'
+}
+
+resource sharePointAccess 'Microsoft.Graph/appRoleAssignedTo@v1.0' = {
+  appRoleId: '9492366f-7969-46a4-8d15-ed1a20078fff'
+  principalId: func.identity.principalId
+  resourceId: graph.id
+}
+
+// Last, so the app's first sign-in already carries the SharePoint permission (Azure caches that sign-in for hours).
 resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
   parent: func
   name: 'onedeploy'
   properties: { packageUri: packageUri, remoteBuild: false }
-  dependsOn: [ storageAccess, logAccess, aiAccess, selfAccess ]
+  dependsOn: [ storageAccess, logAccess, aiAccess, selfAccess, sharePointAccess ]
 }
 
-output step1_accessCommand string = 'iwr https://raw.githubusercontent.com/${release.repo}/${release.tag}/infra/site-access.ps1 -OutFile site-access.ps1; powershell -ExecutionPolicy Bypass -File .\\site-access.ps1 -Mode Grant -SiteUrl "${site}" -FunctionAppName "${funcName}" -Identity ${func.identity.principalId} -TenantId ${tenant().tenantId}'
-output step2_whatHappensNext string = 'Within about 15 minutes the app fills in plantAi, AIExtract and azureSetup in ${site}/Lists/AppConfiguration'
+output whatHappensNext string = 'Nothing else to run. Within about 15 minutes the app tests itself and fills in plantAi, AIExtract and azureSetup in ${site}/Lists/AppConfiguration'
 output apiBaseUrl string = 'https://${func.properties.defaultHostName}/api'
 output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/setup/check'
 output functionAppName string = func.name

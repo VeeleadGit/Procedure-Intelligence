@@ -1,6 +1,6 @@
 # Procedure Intelligence: adding the one-click Azure setup to SPFx
 
-For the SPFx team. Template version `v1.0.0`.
+For the SPFx team. Template version `v1.1.0`.
 
 This document covers one thing: the **Azure setup** screen in the web part, which sends the customer to Azure and then
 connects to the backend they installed. For the API requests and responses, see the
@@ -11,12 +11,12 @@ connects to the backend they installed. For the API requests and responses, see 
 Open this address from the **Azure setup** button:
 
 ```text
-https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.0.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.0.0%2Finfra%2FcreateUiDefinition.json
+https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.1.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.1.0%2Finfra%2FcreateUiDefinition.json
 ```
 
 - Use it exactly as written. The `%3A` and `%2F` codes are required, so do not decode or encode it again.
 - It is the same for every customer and contains no secret.
-- `v1.0.0` appears twice. For a new template version, change both.
+- `v1.1.0` appears twice. For a new template version, change both.
 - It cannot carry the SharePoint site address. The customer pastes that into the Azure form, so show it with a **Copy** button.
 
 ## 2. The idea
@@ -39,18 +39,15 @@ the package, and never writes the connection values itself.
 | # | Who | What |
 |---|---|---|
 | 1 | SPFx | Creates the library, lists and columns. Do this first: the backend waits until they all exist |
-| 2 | Customer admin | Copies the site address in SPFx and clicks **Azure setup** |
-| 3 | Customer admin | In Azure: picks a paid subscription they own, creates a new resource group, pastes the site address, clicks **Create** |
-| 4 | Azure | Creates the resources in section 4 and installs the code. About 10 minutes |
-| 5 | Global Administrator | Copies `step1_accessCommand` from the deployment's **Outputs** page, runs it in PowerShell and types `YES` |
-| 6 | Backend | Tries every 5 minutes. Once it has access, it writes the App Configuration rows |
-| 7 | SPFx | Reads the rows and shows **Connected** |
+| 2 | Global Administrator | Copies the site address in SPFx and clicks **Azure setup** |
+| 3 | Global Administrator | In Azure: picks a paid subscription they own, creates a resource group, picks region, short name and AI model, pastes the site address, clicks **Review + create**, then **Create** |
+| 4 | Azure | Creates the resources in section 4, grants the SharePoint permission and installs the code. About 10 minutes |
+| 5 | Backend | Every 5 minutes, tests its SharePoint access, the lists and the AI model. When all pass, it writes the App Configuration rows |
+| 6 | SPFx | Reads the rows and shows **Connected** |
 
-**Step 5 cannot be skipped.** The Azure button cannot give access to SharePoint; only a Global Administrator can. The command
-gives the backend access to this one site only. On a computer that has never used it, first run
-`Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`.
-
-New access can take a few minutes to start working, so allow about 15 minutes between steps 5 and 7.
+**Nothing has to be run by hand.** But the person in step 3 must be a Global Administrator, because the template grants a
+SharePoint permission. With any other account the deployment fails. SPFx must open the URL; it cannot start the deployment
+from code, because Microsoft then refuses the permission even for a Global Administrator.
 
 ## 4. What the template does in Azure
 
@@ -58,16 +55,18 @@ New access can take a few minutes to start working, so allow about 15 minutes be
 2. Creates an Azure OpenAI account with the chosen model (`gpt-5-mini` by default).
 3. Creates logging: Application Insights and Log Analytics.
 4. Gives the backend its own Azure identity, so there is no password to store or renew.
-5. Allows browser calls only from the SharePoint host of the site address entered in the form.
-6. Installs the backend code, `app.zip`, from the `v1.0.0` GitHub release.
+5. Gives that identity SharePoint read and write permission (`Sites.ReadWrite.All`).
+6. Allows browser calls only from the SharePoint host of the site address entered in the form.
+7. Installs the backend code, `app.zip`, from the `v1.1.0` GitHub release.
 
 Then, every 5 minutes, the backend:
 
 1. Checks that it can open the site. If not, it stops and tries again next time.
 2. Checks that the library, lists and columns exist. If any are missing, it stops and tries again next time.
 3. Checks `azureSetup`. If a **newer** install already owns the site, it changes nothing.
-4. Writes `functionUrl` and `functionKey` into `plantAi` and `AIExtract`, and keeps all other values in those rows.
-5. Writes `azureSetup` last. So when its `stage` is `done`, the other rows are ready.
+4. For a new install, checks that the AI model answers. If not, it stops and tries again next time.
+5. Writes `functionUrl` and `functionKey` into `plantAi` and `AIExtract`, and keeps all other values in those rows.
+6. Writes `azureSetup` last. So when its `stage` is `done`, the other rows are ready.
 
 ## 5. The rows SPFx reads
 
@@ -94,7 +93,7 @@ Controls on the screen, shown to site administrators only:
 
 1. The site address with a **Copy** button.
 2. **Azure setup**, which opens the URL in a new tab.
-3. A reminder: "After Azure finishes, a Global Administrator must run the command on the Outputs page."
+3. A reminder: "Sign in to Azure as a Global Administrator who is Owner of a paid subscription."
 4. **Check again**, which reads the list again.
 
 Running the setup again on a connected site replaces its connection. Ask for confirmation before opening the URL.
@@ -105,7 +104,7 @@ Running the setup again on a connected site replaces its connection. Ask for con
 
 ```typescript
 export const AZURE_SETUP_URL =
-  'https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.0.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.0.0%2Finfra%2FcreateUiDefinition.json';
+  'https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.1.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.1.0%2Finfra%2FcreateUiDefinition.json';
 
 export interface IConnection {
   status: 'connected' | 'manual' | 'notConnected';
@@ -184,7 +183,8 @@ const response = await fetch(`${connection.apiBaseUrl}/feedback_steps`, {
 
 | Cause | Fix |
 |---|---|
-| The access command was not run, or was run less than 15 minutes ago | Run it as a Global Administrator, then wait |
+| The deployment failed at `sharePointAccess` | Deploy as a Global Administrator |
+| The deployment finished less than 15 minutes ago | Wait. Microsoft can take a while to apply a new permission |
 | A list or column is missing | Create it with the exact name (full handover, section 3) |
 | The wrong site address was entered in Azure | Deploy again with the right address |
 | Azure says there is no AI quota | Use a paid subscription, lower the AI capacity or pick another region |
@@ -199,7 +199,7 @@ Use a **test site**, never a site in use, because the setup replaces the site's 
 
 - [ ] Before setup, the screen shows **Not connected**.
 - [ ] The button opens the Azure form with no error, and the copied site address is accepted.
-- [ ] After steps 3 to 5, **Check again** shows **Connected** and `v1.0.0`.
+- [ ] After the deployment, with nothing else run, **Check again** shows **Connected** and `v1.1.0`.
 - [ ] `plantAi` and `AIExtract` have the new URL and key, and their other values did not change.
 - [ ] A case summary loads from the web part.
 - [ ] A user who is not a site administrator does not see the setup button.

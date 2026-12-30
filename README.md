@@ -2,13 +2,13 @@
 
 Installs the Procedure Intelligence backend in your own Azure subscription and connects it to your SharePoint site.
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.0.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.0.0%2Finfra%2FcreateUiDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.1.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.1.0%2Finfra%2FcreateUiDefinition.json)
 
 ## Before you click
-- A paid Azure subscription where you are **Owner**. Free trials have no AI quota.
-- A **Global Administrator** of the same Microsoft 365 tenant, for step 2.
+- Sign in as a **Global Administrator** who is also **Owner** of a paid Azure subscription in the same Microsoft 365 tenant.
+  With any other account the deployment fails at the SharePoint permission. Free trials have no AI quota.
 - The Procedure Intelligence app already set up on your SharePoint site. The site must have the `Procedures` library and the
-  lists `ProcedureSteps`, `ReviewerConversations`, `ProcedureFeedback` and `AppConfiguration`.
+  lists `ProcedureSteps`, `ReviewerConversations`, `ProcedureFeedback` and `AppConfiguration`, with all their columns.
 
 ## Step 1: Deploy (about 10 minutes)
 1. Click **Deploy to Azure** and sign in. If asked "Do you trust the authors' code?", choose **Yes**; otherwise the model list stays empty.
@@ -16,14 +16,8 @@ Installs the Procedure Intelligence backend in your own Azure subscription and c
 3. Enter your SharePoint site address, for example `https://contoso.sharepoint.com/sites/Procedures`.
 4. Check the AI settings, then **Review + create** and **Create**.
 
-## Step 2: Allow access to your site (once, Global Administrator)
-Azure cannot grant SharePoint access from the button. When the deployment is complete, open **Outputs**, copy
-`step1_accessCommand`, run it in **Windows PowerShell** on your PC, sign in, and type `YES`.
-It gives the new app access to **this one site only**. The first time, you may need
-`Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`.
-
-## Step 3: Nothing to do
-Within about 15 minutes the app fills in your site's **App Configuration** list by itself:
+## Step 2: Nothing to run
+The app tests its SharePoint access, the lists and the AI model. Usually within about 15 minutes it fills in your site's **App Configuration** list by itself:
 
 | Row | What is filled in |
 |---|---|
@@ -41,7 +35,8 @@ Call the `setupCheckUrl` output with the function key (Azure portal > your funct
 |---|---|
 | Quota error | Lower the AI capacity or choose another region |
 | Code install (`onedeploy`) failed | Permissions were still spreading: click **Redeploy** |
-| "Permission is not active yet" | Run step 2, wait 10 minutes |
+| Deployment failed at `sharePointAccess` or "Authorization_RequestDenied" | The account is not a Global Administrator, or the role is not activated. Sign in as one and click **Redeploy** |
+| "Permission is not active yet" | Wait. Microsoft can take a while to apply a new permission |
 | Missing list or column | Run the setup in the SharePoint app, then wait 5 minutes |
 | A failed "Failure Anomalies" deployment | Harmless. To avoid it, run `az provider register --namespace Microsoft.AlertsManagement` |
 
@@ -49,5 +44,8 @@ Call the `setupCheckUrl` output with the function key (Azure portal > your funct
 - The function key is stored in the App Configuration list, so limit who can read that list.
 - If two installs point to the same site, the newest one is used.
 - **Update:** deploy a newer version to the same resource group with the same short name.
-- **Uninstall:** run the step 2 command with `-Mode Undo`, then delete the resource group. To install again, use a new resource
+- **SharePoint access:** the app gets `Sites.ReadWrite.All`, which technically covers every site in the tenant. The code uses
+  only the site you enter. To limit it to that one site, a Global Administrator can run
+  [site-access.ps1](infra/site-access.ps1) with `-Mode Grant`. This is optional.
+- **Uninstall:** delete the resource group; the permission goes with it. To install again, use a new resource
   group name, because Azure keeps the deleted AI account's name for 48 hours.

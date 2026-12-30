@@ -47,12 +47,12 @@ def row(key, value):
 
 
 class SaveAppSettings(unittest.TestCase):
-    def save(self, site, installed="2026-01-02T00:00:00Z", key="KEY"):
+    def save(self, site, installed="2026-01-02T00:00:00Z", key="KEY", test_ai=lambda: "ok"):
         with patch.object(config, "INSTALLED_AT", installed), \
              patch.object(config, "FUNCTION_APP_RESOURCE_ID", "/subscriptions/s/func-new"), \
              patch.object(app_settings, "_own_function_key", lambda: key), \
              patch.object(app_settings.requests, "patch", site.patch), patch.object(app_settings.requests, "post", site.post):
-            return app_settings.save_app_settings(site)
+            return app_settings.save_app_settings(site, test_ai)
 
     def test_empty_list_gets_all_rows(self):
         site = FakeList([])
@@ -81,6 +81,17 @@ class SaveAppSettings(unittest.TestCase):
         site = FakeList([row("azureSetup", {"installedAt": "2026-06-01T00:00:00Z", "functionAppName": "func-other"})])
         self.assertIn("Not saved", self.save(site))
         self.assertEqual(site.writes, 0)
+
+    def test_new_install_is_saved_only_after_the_ai_test_passes(self):
+        def broken():
+            raise RuntimeError("model down")
+        site = FakeList([])
+        with self.assertRaises(RuntimeError):
+            self.save(site, test_ai=broken)
+        self.assertEqual(site.writes, 0)
+        self.save(site)
+        self.save(site, key="ROTATED", test_ai=broken)     # already connected: not tested again
+        self.assertEqual(site.value("plantAi")["functionKey"], "ROTATED")
 
     def test_damaged_row_is_not_overwritten(self):
         site = FakeList([row("plantAi", "{broken")])

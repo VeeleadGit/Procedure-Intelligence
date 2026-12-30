@@ -6,6 +6,10 @@
     "config": { "isWizard": false, "basics": { "location": { "label": "Region", "visible": true } } },
     "basics": [
       {
+        "name": "admin", "type": "Microsoft.Common.InfoBox", "visible": true,
+        "options": { "style": "Warning", "text": "Sign in as a Global Administrator who is also Owner of this subscription. The setup gives the app read and write access to SharePoint, and Microsoft refuses that for any other account." }
+      },
+      {
         "name": "siteUrl", "type": "Microsoft.Common.TextBox", "label": "SharePoint site address",
         "placeholder": "https://contoso.sharepoint.com/sites/Procedures",
         "toolTip": "The site where the Procedure Intelligence app is installed. Copy only the site address, not a page or list.",

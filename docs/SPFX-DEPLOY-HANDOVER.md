@@ -1,6 +1,6 @@
 # Procedure Intelligence: Azure setup, handover for the SPFx team
 
-Version `v1.0.0`. The customer installs the backend with the **Deploy to Azure** button in the [README](../README.md).
+Version `v1.1.0`. The customer installs the backend with the **Deploy to Azure** button in the [README](../README.md).
 The backend then writes its URLs and key into the site's App Configuration list, and SPFx reads them from there.
 SPFx makes no Azure calls and needs no extra permissions in its package.
 
@@ -9,10 +9,9 @@ SPFx makes no Azure calls and needs no extra permissions in its package.
 | # | Who | What | Time |
 |---|---|---|---|
 | 1 | SPFx | Creates the library, lists and columns (section 3) | Before deploying |
-| 2 | Customer's Azure owner | Clicks the button, enters the SharePoint site address, clicks Create | About 10 min |
-| 3 | Customer's Global Administrator | Runs the command from the deployment's **Outputs** page | 2 min |
-| 4 | Backend | Fills in App Configuration | Within about 15 min |
-| 5 | SPFx | Re-reads App Configuration and shows "Connected" | On refresh |
+| 2 | Customer's Global Administrator | Clicks the button, enters the SharePoint site address, clicks Create. The template also grants the SharePoint permission | About 10 min |
+| 3 | Backend | Tests itself, then fills in App Configuration | Usually within about 15 min |
+| 4 | SPFx | Re-reads App Configuration and shows "Connected" | On refresh |
 
 ## 2. What SPFx needs to build
 1. An **Azure setup** button, for site admins, that opens the README page.
@@ -30,7 +29,7 @@ The backend finds these by web address, so the address must match exactly. The d
 
 | Address in the site | Columns the backend needs |
 |---|---|
-| `Procedures` (library, one folder per equipment model) | `AIProcessed` (text; the backend adds it if missing) |
+| `Procedures` (library, one folder per equipment model) | `AIProcessed` (text) |
 | `Lists/ProcedureSteps` | `PI_StepId`, `PI_ProcedureId`, `PI_Revision`, `PI_StepNo` (text), `PI_DisplayOrder` (number), `PI_RowType`, `PI_Description`, `PI_ExpectedResult`, `PI_Warning`, `PI_Approved` (yes/no), `PI_IsSample` (yes/no) |
 | `Lists/ReviewerConversations` | `PI_FeedbackId` (lookup to Procedure Feedback), `PI_SenderRole`, `PI_Message`, `PI_CreatedDate` |
 | `Lists/ProcedureFeedback` | `PI_CaseId`, `PI_ProcedureId`, `PI_Revision`, `PI_Comments`, `PI_Status` |
@@ -54,7 +53,7 @@ The backend changes only the values below and keeps everything else in the row. 
   "apiBaseUrl": "https://func-procintel-ab12cd.azurewebsites.net/api",
   "functionAppName": "func-procintel-ab12cd",
   "functionAppResourceId": "/subscriptions/…/sites/func-procintel-ab12cd",
-  "templateVersion": "v1.0.0",
+  "templateVersion": "v1.1.0",
   "installedAt": "2027-01-04T09:30:00Z",
   "updatedOn": "2027-01-04T09:45:00+00:00"
 }
@@ -149,7 +148,7 @@ To process a changed document again, delete its old step rows first and clear `A
 
 ### `GET {apiBaseUrl}/setup/check`: what is ready and what is missing
 ```json
-{ "ready": false, "version": "v1.0.0",
+{ "ready": false, "version": "v1.1.0",
   "checks": [ { "name": "SharePoint site access", "ok": false, "detail": "Permission is not active yet. …" } ] }
 ```
 
@@ -172,7 +171,7 @@ Errors return `{ "status": "error", "message": "…" }`.
 ## 8. Test checklist
 - [ ] New site: the library, lists and columns exist before the customer deploys.
 - [ ] Before deploying: "Not connected" is shown.
-- [ ] After steps 2 and 3: `azureSetup` appears and "Connected" is shown.
+- [ ] After step 2, with nothing else run: `azureSetup` appears and "Connected" is shown.
 - [ ] Other values in `plantAi` and `AIExtract` are unchanged.
 - [ ] Each API call works from the browser with the saved URL and key.
 - [ ] A new document creates unapproved steps, and `AIProcessed` becomes `AI processed over`.
@@ -180,7 +179,7 @@ Errors return `{ "status": "error", "message": "…" }`.
 - [ ] A user without access to App Configuration sees a clear message.
 
 ## 9. Not yet verified
-See [TEST-REPORT.md](TEST-REPORT.md). Main points: a real install from the button, the access command, and the backend's
+See [TEST-REPORT.md](TEST-REPORT.md). Main points: a real install from the button by a Global Administrator, and the backend's
 write to App Configuration on a real site.
 
 ## 10. Please send back

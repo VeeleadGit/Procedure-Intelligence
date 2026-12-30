@@ -1,4 +1,4 @@
-# Test report, v1.0.0 (before the first real deployment)
+# Test report, v1.1.0
 
 | Area | How it was tested | Result |
 |---|---|---|
@@ -13,11 +13,14 @@
 | Template accepted by Azure | `az deployment group validate`, default and changed options | Pass |
 | Code package | Built with Linux libraries | Pass |
 
+## Real deployment of v1.0.0
+The portal form, all Azure resources, the code install and the AI model worked. App Configuration stayed empty, because v1.0.0
+needed a separate command for SharePoint access. v1.1.0 grants that access in the template.
+
 ## Not tested yet
-- Deploying from the button: the portal form, code install and start in Azure
-- `site-access.ps1` with a Global Administrator
+- Deploying v1.1.0 from the button as a Global Administrator, including the SharePoint permission granted by the template
+- `site-access.ps1` (optional, limits the app to one site)
 - The app reading its own key and writing App Configuration on a real site
-- Adding the `AIProcessed` column on a site without it
 - The two timers running in Azure
 - The SPFx web part reading the new rows
 
