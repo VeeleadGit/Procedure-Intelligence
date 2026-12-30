@@ -29,11 +29,15 @@ The backend finds these by web address, so the address must match exactly. The d
 
 | Address in the site | Columns the backend needs |
 |---|---|
-| `Procedures` (library, one folder per equipment model) | `AIProcessed` (text) |
+| `Procedures` (library, one folder per equipment model) | **`AIProcessed`** (single line of text, not required) |
 | `Lists/ProcedureSteps` | `PI_StepId`, `PI_ProcedureId`, `PI_Revision`, `PI_StepNo` (text), `PI_DisplayOrder` (number), `PI_RowType`, `PI_Description`, `PI_ExpectedResult`, `PI_Warning`, `PI_Approved` (yes/no), `PI_IsSample` (yes/no) |
 | `Lists/ReviewerConversations` | `PI_FeedbackId` (lookup to Procedure Feedback), `PI_SenderRole`, `PI_Message`, `PI_CreatedDate` |
 | `Lists/ProcedureFeedback` | `PI_CaseId`, `PI_ProcedureId`, `PI_Revision`, `PI_Comments`, `PI_Status` |
 | `Lists/AppConfiguration` | `PI_ConfigKey` (text), `PI_ConfigValue` (multiple lines, plain text), `PI_Category` (choice, including `Plant AI` and `System`) |
+
+**Action needed: SPFx does not create `AIProcessed` yet.** In the test install of 30 December 2026 it was the only missing
+column, and it stopped the backend from filling in App Configuration. Add it where SPFx creates the `Procedures` library.
+Use exactly `AIProcessed` as the internal name; the display name can be anything.
 
 `PI_RowType` must accept `Step`, `Tool` and `SafetyCheck`.
 
@@ -179,8 +183,7 @@ Errors return `{ "status": "error", "message": "…" }`.
 - [ ] A user without access to App Configuration sees a clear message.
 
 ## 9. Not yet verified
-See [TEST-REPORT.md](TEST-REPORT.md). Main points: a real install from the button by a Global Administrator, and the backend's
-write to App Configuration on a real site.
+See [TEST-REPORT.md](TEST-REPORT.md). Main points: v1.1.0 installed by clicking through the portal form, and the SPFx web part reading the rows.
 
 ## 10. Please send back
 - Confirmation that the names and column types in section 3 match what SPFx creates.

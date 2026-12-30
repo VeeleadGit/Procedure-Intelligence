@@ -49,6 +49,9 @@ the package, and never writes the connection values itself.
 SharePoint permission. With any other account the deployment fails. SPFx must open the URL; it cannot start the deployment
 from code, because Microsoft then refuses the permission even for a Global Administrator.
 
+**Action needed:** SPFx does not create the `AIProcessed` column (single line of text) in the `Procedures` library yet. Without
+it the backend never fills in App Configuration. Add it with exactly that internal name.
+
 ## 4. What the template does in Azure
 
 1. Creates a Function App (the backend), its hosting plan and storage.
@@ -197,6 +200,7 @@ To see the exact reason, call `GET {setupCheckUrl}` with the header `x-functions
 
 Use a **test site**, never a site in use, because the setup replaces the site's current connection.
 
+- [ ] On a site newly created by SPFx, the `Procedures` library has the `AIProcessed` column.
 - [ ] Before setup, the screen shows **Not connected**.
 - [ ] The button opens the Azure form with no error, and the copied site address is accepted.
 - [ ] After the deployment, with nothing else run, **Check again** shows **Connected** and `v1.1.0`.

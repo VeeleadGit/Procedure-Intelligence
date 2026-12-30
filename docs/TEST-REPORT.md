@@ -17,12 +17,27 @@
 The portal form, all Azure resources, the code install and the AI model worked. App Configuration stayed empty, because v1.0.0
 needed a separate command for SharePoint access. v1.1.0 grants that access in the template.
 
+## Real deployment of v1.1.0 (30 December 2026)
+Deployed from the published template with Azure CLI, as a Global Administrator who is Owner of the subscription.
+
+| Test | Result |
+|---|---|
+| All resources and the code install | Pass, about 14 minutes |
+| SharePoint permission granted by the template, no command run | Pass |
+| App Configuration filled in by the timer | Pass, after the `AIProcessed` column was added by hand. SPFx had not created it |
+| `process_library`, one `.txt` document | Pass: 7 correct rows, unapproved, file marked. A second call was skipped |
+| `feedback_steps`, one case with three messages | Pass: correct summary, steps and outcome |
+| `suggest_resolution`, same case | Pass: suggested the missing step |
+| Call without a key | Refused (401) |
+| Browser access | The site's SharePoint host is allowed, another origin is not |
+
 ## Not tested yet
-- Deploying v1.1.0 from the button as a Global Administrator, including the SharePoint permission granted by the template
-- `site-access.ps1` (optional, limits the app to one site)
-- The app reading its own key and writing App Configuration on a real site
-- The two timers running in Azure
+- v1.1.0 through the portal form (the form worked in v1.0.0)
 - The SPFx web part reading the new rows
+- `process_library` on this install with `.docx` and `.pdf` files
+- The hourly scan, which is off by default
+- An install in another company's tenant
+- `site-access.ps1` (optional, limits the app to one site)
 
 ## Seen once
 Azure rejected a new AI account in one subscription as "unusual activity". The same template passed before and after. If a
