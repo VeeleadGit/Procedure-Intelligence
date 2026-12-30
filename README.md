@@ -2,7 +2,7 @@
 
 Installs the Procedure Intelligence backend in your own Azure subscription and connects it to your SharePoint site.
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FPrethish-veelead%2Fprocedure-intelligence-azure%2Fv1.0.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FPrethish-veelead%2Fprocedure-intelligence-azure%2Fv1.0.0%2Finfra%2FcreateUiDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.0.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.0.0%2Finfra%2FcreateUiDefinition.json)
 
 ## Before you click
 - A paid Azure subscription where you are **Owner**. Free trials have no AI quota.
