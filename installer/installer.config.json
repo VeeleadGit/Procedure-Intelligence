@@ -1,0 +1,30 @@
+{
+  "clientId": "6a7a0baf-5f18-48dc-bb43-dce9b83d36fa",
+  "templateUrl": "https://raw.githubusercontent.com/VeeleadGit/Procedure-Intelligence/v1.2.0/infra/azuredeploy.json",
+  "templateVersion": "v1.2.0",
+  "graphScopes": [
+    "https://graph.microsoft.com/User.Read",
+    "https://graph.microsoft.com/Application.Read.All",
+    "https://graph.microsoft.com/AppRoleAssignment.ReadWrite.All",
+    "https://graph.microsoft.com/Sites.FullControl.All"
+  ],
+  "providers": [
+    "Microsoft.Storage",
+    "Microsoft.Web",
+    "Microsoft.Insights",
+    "Microsoft.OperationalInsights",
+    "Microsoft.CognitiveServices",
+    "Microsoft.ManagedIdentity",
+    "Microsoft.AlertsManagement"
+  ],
+  "appRole": "Sites.Selected",
+  "removeAppRoles": ["Sites.ReadWrite.All", "Sites.Manage.All", "Sites.FullControl.All"],
+  "siteRole": "write",
+  "lists": {
+    "Procedures": ["AIProcessed"],
+    "Lists/ProcedureSteps": ["PI_StepId", "PI_ProcedureId", "PI_Revision", "PI_StepNo", "PI_DisplayOrder", "PI_RowType", "PI_Description", "PI_ExpectedResult", "PI_Warning", "PI_Approved", "PI_IsSample"],
+    "Lists/ReviewerConversations": ["PI_FeedbackId", "PI_SenderRole", "PI_Message", "PI_CreatedDate"],
+    "Lists/ProcedureFeedback": ["PI_CaseId", "PI_ProcedureId", "PI_Revision", "PI_Comments", "PI_Status"],
+    "Lists/AppConfiguration": ["PI_ConfigKey", "PI_ConfigValue", "PI_Category"]
+  }
+}
