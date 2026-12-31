@@ -1,46 +1,44 @@
-# Test report, v1.1.0
+# Test report, v1.2.0
 
-| Area | How it was tested | Result |
-|---|---|---|
-| App starts, web functions load | Azure Functions host on a PC | Pass |
-| Site and lists found from the site address only | Real SharePoint site, read-only | Pass |
-| `setup/check` | Same; reports each list, its columns and the AI model | Pass |
-| `feedback_steps`, `suggest_resolution` | Real cases, answers compared with the conversations | Pass |
-| `process_library`: finished document, bad link | Real site | Pass |
-| Extraction quality | One procedure (all actions found) and one blank template (skipped); nothing saved | Pass |
-| Steps saved unapproved, file marked; locked, finished and unsupported files skipped | Automated tests, simulated SharePoint | Pass |
-| App Configuration: new rows, other values kept, changed key, newer install wins, damaged row untouched | Automated tests, simulated SharePoint | Pass |
-| Template accepted by Azure | `az deployment group validate`, default and changed options | Pass |
-| Code package | Built with Linux libraries | Pass |
+31 December 2026. **Not ready for customers yet:** one full install through the published setup page is still missing.
 
-## Real deployment of v1.0.0
-The portal form, all Azure resources, the code install and the AI model worked. App Configuration stayed empty, because v1.0.0
-needed a separate command for SharePoint access. v1.1.0 grants that access in the template.
+## Why v1.2.0 exists
+In v1.1.0 the template asked for the SharePoint permission itself. That worked from the Azure command line, but Microsoft
+refused it from the Azure portal (`Authorization_RequestDenied`), even for a Global Administrator. v1.2.0 replaces the portal
+button with our own setup page.
 
-## Real deployment of v1.1.0 (30 December 2026)
-Deployed from the published template with Azure CLI, as a Global Administrator who is Owner of the subscription.
+## Tested against real Azure and SharePoint, read only
+Every change was stopped before it left the PC.
 
 | Test | Result |
 |---|---|
-| All resources and the code install | Pass, about 14 minutes |
-| SharePoint permission granted by the template, no command run | Pass |
-| App Configuration filled in by the timer | Pass, after the `AIProcessed` column was added by hand. SPFx had not created it |
-| `process_library`, one `.txt` document | Pass: 7 correct rows, unapproved, file marked. A second call was skipped |
-| `feedback_steps`, one case with three messages | Pass: correct summary, steps and outcome |
-| `suggest_resolution`, same case | Pass: suggested the missing step |
-| Call without a key | Refused (401) |
-| Browser access | The site's SharePoint host is allowed, another origin is not |
+| Global Administrator check, site, lists and columns | Pass |
+| Subscriptions, regions, models with free quota | Pass |
+| Owner check, Azure services switched on | Pass |
+| No error from any read | Pass |
+
+## Tested with a simulated Azure and SharePoint
+The real page in Microsoft Edge, 46 checks.
+
+| Area | Result |
+|---|---|
+| Full install ends Connected; access is given before the code is installed | Pass |
+| Access is `write` on one site only; the old all-sites permission is removed | Pass |
+| Running it twice duplicates nothing; a closed window can be continued | Pass |
+| Refused without any change: not an administrator, wrong organisation, no consent, no subscription, not Owner, missing list or column, changed address | Pass |
+| Clear message: pop-up blocked, no quota, Azure failure, app not ready, another install on the site | Pass |
+| No access for an install that is not ours: other template, code, site, app, identity or address | Pass |
+| No key in the page or in the message to SPFx; refuses to run inside another page | Pass |
+
+Backend: 14 automated tests pass, including opening a document by its library address with the new one-site access.
 
 ## Not tested yet
-- v1.1.0 through the portal form (the form worked in v1.0.0)
-- The SPFx web part reading the new rows
-- `process_library` on this install with `.docx` and `.pdf` files
-- The hourly scan, which is off by default
+- A full install through the published page, with a real sign-in
+- The app working with one-site access (`Sites.Selected`), including `.docx` and `.pdf` documents
+- The SPFx web part opening the page and showing Connected
 - An install in another company's tenant
-- `site-access.ps1` (optional, limits the app to one site)
 
-## Seen once
-Azure rejected a new AI account in one subscription as "unusual activity". The same template passed before and after. If a
-customer sees it, they open an Azure support request with the tracking ID from the message.
-
-Run the automated tests: `pip install -r src/requirements.txt`, then `python -m unittest discover -s tests`.
+## Seen during testing
+For some hours on 31 December 2026 Microsoft refused new Azure OpenAI resources in our test subscription as "unusual
+activity", in all four regions tried. Many test installs had been made the day before. It cleared without a change on our side,
+and Azure then accepted the template for both passes (`az deployment group validate`). The page shows a clear message for this.

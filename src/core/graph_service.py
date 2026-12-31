@@ -2,7 +2,7 @@ import base64
 import time
 import requests
 from typing import Dict, Any, List, Optional
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 from core.config import (
     AZURE_TENANT_ID,
     AZURE_CLIENT_ID,
@@ -119,8 +119,13 @@ class GraphService:
 
     def get_file_by_url(self, document_url: str) -> Dict[str, Any]:
         """Resolve a SharePoint document URL (direct path, Doc.aspx or sharing link) to a file in the Procedures library."""
-        encoded = "u!" + base64.urlsafe_b64encode(document_url.strip().encode()).decode().rstrip("=")
-        url = f"https://graph.microsoft.com/v1.0/shares/{encoded}/driveItem?$select=id,name,file,parentReference"
+        address = unquote(document_url.strip().split("?")[0])
+        library = f"{unquote(SHAREPOINT_SITE_URL)}/{unquote(PROCEDURES_LIBRARY)}/"
+        if address.lower().startswith(library.lower()):
+            url = f"https://graph.microsoft.com/v1.0/drives/{self.library_id}/root:/{quote(address[len(library):])}?$select=id,name,file,parentReference"
+        else:
+            encoded = "u!" + base64.urlsafe_b64encode(document_url.strip().encode()).decode().rstrip("=")
+            url = f"https://graph.microsoft.com/v1.0/shares/{encoded}/driveItem?$select=id,name,file,parentReference"
         resp = requests.get(url, headers=self._headers(), timeout=30)
         if resp.status_code in (400, 403, 404):
             raise ValueError("Document not found or not accessible.")

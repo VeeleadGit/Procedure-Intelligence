@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "10838364669856292334"
+      "templateHash": "13856407935996604417"
     }
   },
   "functions": [
@@ -79,9 +79,23 @@
         "description": "Leave as is: the newest install is the one the SharePoint site uses."
       }
     },
+    "installerOrigin": {
+      "type": "string",
+      "defaultValue": "[format('https://{0}.github.io', toLower(split(variables('$fxv#0').repo, '/')[0]))]",
+      "metadata": {
+        "description": "Address of the setup page, which calls the setup check from the browser."
+      }
+    },
+    "installCode": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "False on the first pass, so the app never signs in before it has access (Azure caches that sign-in for hours)."
+      }
+    },
     "packageUri": {
       "type": "string",
-      "defaultValue": "[format('https://github.com/{0}/releases/download/{1}/app.zip', variables('$fxv#1').repo, variables('$fxv#2').tag)]",
+      "defaultValue": "[format('https://github.com/{0}/releases/download/{1}/app.zip', variables('$fxv#2').repo, variables('$fxv#3').tag)]",
       "metadata": {
         "description": "Code package of this release."
       }
@@ -90,17 +104,21 @@
   "variables": {
     "$fxv#0": {
       "repo": "VeeleadGit/Procedure-Intelligence",
-      "tag": "v1.1.0"
+      "tag": "v1.2.0"
     },
     "$fxv#1": {
       "repo": "VeeleadGit/Procedure-Intelligence",
-      "tag": "v1.1.0"
+      "tag": "v1.2.0"
     },
     "$fxv#2": {
       "repo": "VeeleadGit/Procedure-Intelligence",
-      "tag": "v1.1.0"
+      "tag": "v1.2.0"
     },
-    "release": "[variables('$fxv#0')]",
+    "$fxv#3": {
+      "repo": "VeeleadGit/Procedure-Intelligence",
+      "tag": "v1.2.0"
+    },
+    "release": "[variables('$fxv#1')]",
     "site": "[if(endsWith(parameters('siteUrl'), '/'), substring(parameters('siteUrl'), 0, sub(length(parameters('siteUrl')), 1)), parameters('siteUrl'))]",
     "allowedOrigin": "[format('https://{0}', split(variables('site'), '/')[2])]",
     "suffix": "[take(uniqueString(resourceGroup().id), 6)]",
@@ -112,12 +130,6 @@
       "974c5e8b-45b9-4653-ba55-5f855dd0fb88",
       "0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3"
     ]
-  },
-  "imports": {
-    "microsoftGraphV1": {
-      "provider": "MicrosoftGraph",
-      "version": "1.0.0"
-    }
   },
   "resources": {
     "storage::blobs::container": {
@@ -262,7 +274,8 @@
           "minTlsVersion": "1.2",
           "cors": {
             "allowedOrigins": [
-              "[variables('allowedOrigin')]"
+              "[variables('allowedOrigin')]",
+              "[parameters('installerOrigin')]"
             ],
             "supportCredentials": false
           },
@@ -408,28 +421,8 @@
         "keyReader"
       ]
     },
-    "graph": {
-      "existing": true,
-      "import": "microsoftGraphV1",
-      "type": "Microsoft.Graph/servicePrincipals@v1.0",
-      "properties": {
-        "appId": "00000003-0000-0000-c000-000000000000"
-      }
-    },
-    "sharePointAccess": {
-      "import": "microsoftGraphV1",
-      "type": "Microsoft.Graph/appRoleAssignedTo@v1.0",
-      "properties": {
-        "appRoleId": "9492366f-7969-46a4-8d15-ed1a20078fff",
-        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
-        "resourceId": "[reference('graph').id]"
-      },
-      "dependsOn": [
-        "func",
-        "graph"
-      ]
-    },
     "code": {
+      "condition": "[parameters('installCode')]",
       "type": "Microsoft.Web/sites/extensions",
       "apiVersion": "2024-04-01",
       "name": "[format('{0}/{1}', variables('funcName'), 'onedeploy')]",
@@ -442,16 +435,11 @@
         "func",
         "logAccess",
         "selfAccess",
-        "sharePointAccess",
         "storageAccess"
       ]
     }
   },
   "outputs": {
-    "whatHappensNext": {
-      "type": "string",
-      "value": "[format('Nothing else to run. Within about 15 minutes the app tests itself and fills in plantAi, AIExtract and azureSetup in {0}/Lists/AppConfiguration', variables('site'))]"
-    },
     "apiBaseUrl": {
       "type": "string",
       "value": "[format('https://{0}/api', reference('func').defaultHostName)]"
@@ -471,10 +459,6 @@
     "grantTo": {
       "type": "string",
       "value": "[reference('func', '2024-04-01', 'full').identity.principalId]"
-    },
-    "keyLocation": {
-      "type": "string",
-      "value": "[format('Azure portal > {0} > App keys > default', variables('funcName'))]"
     },
     "templateVersion": {
       "type": "string",

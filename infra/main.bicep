@@ -1,6 +1,6 @@
-// Procedure Intelligence backend. Deploy from the Azure portal as a Global Administrator: the template also grants the
-// app its SharePoint permission, and Entra ID refuses that for anyone else.
-extension microsoftGraphV1
+// Procedure Intelligence backend: Azure resources only. The setup page (installer/) deploys it twice: first without the
+// code, then, once it has given the app access to the SharePoint site, with the code. Entra ID refuses that access when a
+// template asks for it from the Azure portal, even for a Global Administrator.
 
 @description('Short name used in every resource name.')
 @minLength(3)
@@ -25,6 +25,12 @@ param hourlyScan bool = false
 
 @description('Leave as is: the newest install is the one the SharePoint site uses.')
 param installedAt string = utcNow('yyyy-MM-ddTHH:mm:ssZ')
+
+@description('Address of the setup page, which calls the setup check from the browser.')
+param installerOrigin string = 'https://${toLower(split(loadJsonContent('release.json').repo, '/')[0])}.github.io'
+
+@description('False on the first pass, so the app never signs in before it has access (Azure caches that sign-in for hours).')
+param installCode bool = true
 
 var release = loadJsonContent('release.json')
 
@@ -117,7 +123,7 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
     }
     siteConfig: {
       minTlsVersion: '1.2'
-      cors: { allowedOrigins: [ allowedOrigin ], supportCredentials: false }
+      cors: { allowedOrigins: [ allowedOrigin, installerOrigin ], supportCredentials: false }
       appSettings: [
         { name: 'AzureWebJobsStorage__accountName', value: storage.name }
         { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
@@ -191,30 +197,16 @@ resource selfAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// SharePoint read and write (Sites.ReadWrite.All), the only Microsoft Graph permission the code uses.
-resource graph 'Microsoft.Graph/servicePrincipals@v1.0' existing = {
-  appId: '00000003-0000-0000-c000-000000000000'
-}
-
-resource sharePointAccess 'Microsoft.Graph/appRoleAssignedTo@v1.0' = {
-  appRoleId: '9492366f-7969-46a4-8d15-ed1a20078fff'
-  principalId: func.identity.principalId
-  resourceId: graph.id
-}
-
-// Last, so the app's first sign-in already carries the SharePoint permission (Azure caches that sign-in for hours).
-resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
+resource code 'Microsoft.Web/sites/extensions@2024-04-01' = if (installCode) {
   parent: func
   name: 'onedeploy'
   properties: { packageUri: packageUri, remoteBuild: false }
-  dependsOn: [ storageAccess, logAccess, aiAccess, selfAccess, sharePointAccess ]
+  dependsOn: [ storageAccess, logAccess, aiAccess, selfAccess ]
 }
 
-output whatHappensNext string = 'Nothing else to run. Within about 15 minutes the app tests itself and fills in plantAi, AIExtract and azureSetup in ${site}/Lists/AppConfiguration'
 output apiBaseUrl string = 'https://${func.properties.defaultHostName}/api'
 output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/setup/check'
 output functionAppName string = func.name
 output functionAppResourceId string = func.id
 output grantTo string = func.identity.principalId
-output keyLocation string = 'Azure portal > ${funcName} > App keys > default'
 output templateVersion string = release.tag

@@ -1,43 +1,34 @@
 # Procedure Intelligence: Azure setup, handover for the SPFx team
 
-Version `v1.1.0`. The customer installs the backend with the **Deploy to Azure** button in the [README](../README.md).
-The backend then writes its URLs and key into the site's App Configuration list, and SPFx reads them from there.
-SPFx makes no Azure calls and needs no extra permissions in its package.
+Version `v1.2.0`. The customer installs the backend from the **Azure setup** button in the web part. The button opens our
+setup page. When the install works, the backend writes its URLs and key into the site's App Configuration list, and SPFx reads
+them from there. SPFx makes no Azure calls and needs no extra permissions in its package (no `webApiPermissionRequests` are needed).
+
+The `portal.azure.com` button of v1.1.0 does not work. Replace it.
 
 ## 1. What happens, in order
 
 | # | Who | What | Time |
 |---|---|---|---|
-| 1 | SPFx | Creates the library, lists and columns (section 3) | Before deploying |
-| 2 | Customer's Global Administrator | Clicks the button, enters the SharePoint site address, clicks Create. The template also grants the SharePoint permission | About 10 min |
-| 3 | Backend | Tests itself, then fills in App Configuration | Usually within about 15 min |
-| 4 | SPFx | Re-reads App Configuration and shows "Connected" | On refresh |
+| 1 | SPFx | Creates the library, lists and columns (section 3) | Before the setup |
+| 2 | Customer's Global Administrator | Clicks **Azure setup**, signs in, chooses where to install, clicks **Install** | A few minutes |
+| 3 | Setup page | Creates the Azure resources, gives the app access to this one site, installs and tests the app | About 15 to 20 min |
+| 4 | Backend | Fills in App Configuration | During step 3 |
+| 5 | SPFx | Reads App Configuration again and shows "Connected" | At once |
 
 ## 2. What SPFx needs to build
-1. An **Azure setup** button, for site admins, that opens the README page.
-2. The site address with a copy button, because the customer types it into the Azure form.
-3. A **Check again** button that re-reads App Configuration.
-4. The status:
-
-| `azureSetup` row | Show |
-|---|---|
-| Missing | "Not connected" and the Azure setup button |
-| `stage` is `done` | "Connected" and `templateVersion` |
+The button, the pop-up and the status screen. Everything, with code, is in [SPFX-ONE-CLICK-SETUP.md](SPFX-ONE-CLICK-SETUP.md).
 
 ## 3. Names that must exist
 The backend finds these by web address, so the address must match exactly. The display name can be anything.
 
 | Address in the site | Columns the backend needs |
 |---|---|
-| `Procedures` (library, one folder per equipment model) | **`AIProcessed`** (single line of text, not required) |
+| `Procedures` (library, one folder per equipment model) | `AIProcessed` (single line of text). The setup page adds it when it is missing |
 | `Lists/ProcedureSteps` | `PI_StepId`, `PI_ProcedureId`, `PI_Revision`, `PI_StepNo` (text), `PI_DisplayOrder` (number), `PI_RowType`, `PI_Description`, `PI_ExpectedResult`, `PI_Warning`, `PI_Approved` (yes/no), `PI_IsSample` (yes/no) |
 | `Lists/ReviewerConversations` | `PI_FeedbackId` (lookup to Procedure Feedback), `PI_SenderRole`, `PI_Message`, `PI_CreatedDate` |
 | `Lists/ProcedureFeedback` | `PI_CaseId`, `PI_ProcedureId`, `PI_Revision`, `PI_Comments`, `PI_Status` |
 | `Lists/AppConfiguration` | `PI_ConfigKey` (text), `PI_ConfigValue` (multiple lines, plain text), `PI_Category` (choice, including `Plant AI` and `System`) |
-
-**Action needed: SPFx does not create `AIProcessed` yet.** In the test install of 30 December 2026 it was the only missing
-column, and it stopped the backend from filling in App Configuration. Add it where SPFx creates the `Procedures` library.
-Use exactly `AIProcessed` as the internal name; the display name can be anything.
 
 `PI_RowType` must accept `Step`, `Tool` and `SafetyCheck`.
 
@@ -57,7 +48,7 @@ The backend changes only the values below and keeps everything else in the row. 
   "apiBaseUrl": "https://func-procintel-ab12cd.azurewebsites.net/api",
   "functionAppName": "func-procintel-ab12cd",
   "functionAppResourceId": "/subscriptions/…/sites/func-procintel-ab12cd",
-  "templateVersion": "v1.1.0",
+  "templateVersion": "v1.2.0",
   "installedAt": "2027-01-04T09:30:00Z",
   "updatedOn": "2027-01-04T09:45:00+00:00"
 }
@@ -67,7 +58,7 @@ The backend changes only the values below and keeps everything else in the row. 
 
 ## 5. The API
 All calls are `POST` with JSON and the header `x-functions-key: <functionKey>`, except the setup check.
-The only allowed browser origin is the SharePoint host of the site entered at deployment.
+Browser calls are allowed only from the customer's SharePoint host and from our setup page.
 
 ### `POST {apiBaseUrl}/feedback_steps`: summary of a case's conversation
 Changes nothing. Usual time: 2 to 20 seconds.
@@ -152,8 +143,8 @@ To process a changed document again, delete its old step rows first and clear `A
 
 ### `GET {apiBaseUrl}/setup/check`: what is ready and what is missing
 ```json
-{ "ready": false, "version": "v1.1.0",
-  "checks": [ { "name": "SharePoint site access", "ok": false, "detail": "Permission is not active yet. …" } ] }
+{ "ready": false, "version": "v1.2.0",
+  "checks": [ { "name": "SharePoint site access", "ok": false, "detail": "The app has no access to this SharePoint site yet. …" } ] }
 ```
 
 ## 6. Errors
@@ -173,9 +164,9 @@ Errors return `{ "status": "error", "message": "…" }`.
 - **An unknown `folder` returns success with 0 documents**, not an error. Check `processedDocuments`.
 
 ## 8. Test checklist
-- [ ] New site: the library, lists and columns exist before the customer deploys.
-- [ ] Before deploying: "Not connected" is shown.
-- [ ] After step 2, with nothing else run: `azureSetup` appears and "Connected" is shown.
+- [ ] New site: the library, lists and columns exist before the setup.
+- [ ] Before the setup: "Not connected" is shown.
+- [ ] After the setup, with nothing else run: `azureSetup` appears and "Connected" is shown.
 - [ ] Other values in `plantAi` and `AIExtract` are unchanged.
 - [ ] Each API call works from the browser with the saved URL and key.
 - [ ] A new document creates unapproved steps, and `AIProcessed` becomes `AI processed over`.
@@ -183,7 +174,7 @@ Errors return `{ "status": "error", "message": "…" }`.
 - [ ] A user without access to App Configuration sees a clear message.
 
 ## 9. Not yet verified
-See [TEST-REPORT.md](TEST-REPORT.md). Main points: v1.1.0 installed by clicking through the portal form, and the SPFx web part reading the rows.
+See [TEST-REPORT.md](TEST-REPORT.md). Main point: one full install of v1.2.0 through the setup page by a real Global Administrator.
 
 ## 10. Please send back
 - Confirmation that the names and column types in section 3 match what SPFx creates.

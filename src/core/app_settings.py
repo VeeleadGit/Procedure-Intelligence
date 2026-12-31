@@ -113,7 +113,7 @@ def _check_columns(graph: GraphService, path: str) -> str:
 def _explain(error: Exception) -> str:
     status = getattr(getattr(error, "response", None), "status_code", None)
     if status in (401, 403):
-        return "Permission is not active yet. A Global Administrator must deploy the template. If one did, wait: it can take a while to start."
+        return "The app has no access to this SharePoint site yet. New access can take a few minutes; if it stays like this, run Azure setup again."
     if status:
         return f"The service answered with error {status}. Details are in Application Insights."
     return str(error) if isinstance(error, (RuntimeError, LookupError, ValueError)) else "Failed. Details are in Application Insights."

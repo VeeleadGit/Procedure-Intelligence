@@ -21,6 +21,13 @@ jobs:
         run: |
           pip install -r src/requirements.txt --target src/.python_packages/lib/site-packages --platform manylinux2014_x86_64 --only-binary=:all:
           cd src && zip -qr ../app.zip . -x '*/__pycache__/*'
-      - name: Publish
+      - name: Publish the app
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh release create "$GITHUB_REF_NAME" app.zip --title "$GITHUB_REF_NAME" --generate-notes
+      # GitHub Pages serves this branch (Settings > Pages > Deploy from a branch > gh-pages).
+      - name: Publish the setup page
+        run: |
+          mkdir /tmp/site && cp -r installer /tmp/site/ && touch /tmp/site/.nojekyll && cd /tmp/site
+          git init -q -b gh-pages && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Setup page $GITHUB_REF_NAME"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" gh-pages

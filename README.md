@@ -1,51 +1,40 @@
-# Procedure Intelligence: one-click Azure setup
+# Procedure Intelligence: Azure setup
 
-Installs the Procedure Intelligence backend in your own Azure subscription and connects it to your SharePoint site.
+Installs the Procedure Intelligence backend in your own Azure subscription and connects it to one SharePoint site.
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.1.0%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FProcedure-Intelligence%2Fv1.1.0%2Finfra%2FcreateUiDefinition.json)
+**Do not use the "Deploy to Azure" button from v1.1.0 or earlier.** Microsoft refuses its SharePoint permission
+(`Authorization_RequestDenied`), even for a Global Administrator.
 
-## Before you click
-- Sign in as a **Global Administrator** who is also **Owner** of a paid Azure subscription in the same Microsoft 365 tenant.
-  With any other account the deployment fails at the SharePoint permission. Free trials have no AI quota.
-- The Procedure Intelligence app already set up on your SharePoint site. The site must have the `Procedures` library and the
-  lists `ProcedureSteps`, `ReviewerConversations`, `ProcedureFeedback` and `AppConfiguration`, with all their columns.
+## Before you start
+- An account that is **Global Administrator** and **Owner** of a paid Azure subscription, in the same Microsoft 365
+  organisation as the SharePoint site. Free trials have no AI quota.
+- The Procedure Intelligence app already set up on the SharePoint site, with its library and lists.
 
-## Step 1: Deploy (about 10 minutes)
-1. Click **Deploy to Azure** and sign in. If asked "Do you trust the authors' code?", choose **Yes**; otherwise the model list stays empty.
-2. Create a **new resource group** and pick a region.
-3. Enter your SharePoint site address, for example `https://contoso.sharepoint.com/sites/Procedures`.
-4. Check the AI settings, then **Review + create** and **Create**.
+## Install (about 15 to 20 minutes)
+1. On the SharePoint site, open Procedure Intelligence and click **Azure setup**. A setup window opens.
+2. Click **Sign in with Microsoft**. The first time, accept "Contract AI Installer" for your organisation.
+3. Choose the subscription, region, AI model and a short name. Click **Install**.
+4. Keep the window open until it shows **Connected**. There is no command to run.
 
-## Step 2: Nothing to run
-The app tests its SharePoint access, the lists and the AI model. Usually within about 15 minutes it fills in your site's **App Configuration** list by itself:
+If the window closes, click **Azure setup** again and choose **Continue that install**.
 
-| Row | What is filled in |
+## If it stops
+
+| Message | What to do |
 |---|---|
-| `plantAi` | `functionUrl`, `functionKey` |
-| `AIExtract` | `functionUrl`, `functionKey` |
-| `azureSetup` | `stage: done`, app name, version, install time |
-
-Other values in those rows are kept. When `azureSetup` appears, refresh the SharePoint app.
-
-## If something is missing
-Call the `setupCheckUrl` output with the function key (Azure portal > your function app > **App keys** > `default`) in an
-`x-functions-key` header. It lists each check in plain words.
-
-| Problem | Fix |
-|---|---|
-| Quota error | Lower the AI capacity or choose another region |
-| Code install (`onedeploy`) failed | Permissions were still spreading: click **Redeploy** |
-| Deployment failed at `sharePointAccess` or "Authorization_RequestDenied" | The account is not a Global Administrator, or the role is not activated. Sign in as one and click **Redeploy** |
-| "Permission is not active yet" | Wait. Microsoft can take a while to apply a new permission |
-| Missing list or column | Run the setup in the SharePoint app, then wait 5 minutes |
-| A failed "Failure Anomalies" deployment | Harmless. To avoid it, run `az provider register --namespace Microsoft.AlertsManagement` |
+| Only a Global Administrator can run this setup | Sign in with another account, or activate the role first |
+| Your organisation has not approved "Contract AI Installer" | A Global Administrator accepts it in the sign-in window |
+| You must be Owner of the chosen Azure subscription | Ask for the Owner role, or choose another subscription |
+| Not enough AI model quota | Choose another model or region |
+| "Unusual activity" | Microsoft is blocking new AI resources in that subscription. Try the next day, use another subscription, or open an Azure support request |
+| This site is missing: … | Finish the setup in the SharePoint app, then try again |
+| Installed, but not ready yet | Wait 10 minutes, open **Azure setup** again and choose **Continue that install** |
 
 ## Good to know
-- The function key is stored in the App Configuration list, so limit who can read that list.
-- If two installs point to the same site, the newest one is used.
-- **Update:** deploy a newer version to the same resource group with the same short name.
-- **SharePoint access:** the app gets `Sites.ReadWrite.All`, which technically covers every site in the tenant. The code uses
-  only the site you enter. To limit it to that one site, a Global Administrator can run
-  [site-access.ps1](infra/site-access.ps1) with `-Mode Grant`. This is optional.
-- **Uninstall:** delete the resource group; the permission goes with it. To install again, use a new resource
-  group name, because Azure keeps the deleted AI account's name for 48 hours.
+- **Access:** the app can read and write only the SharePoint site you started from (`Sites.Selected`).
+- **Key:** the app's key is stored in the site's App Configuration list, so limit who can read that list.
+- **Update:** run **Azure setup** again with the same short name.
+- **Uninstall:** delete the resource group in Azure, then the `azureSetup` and `azureInstall` rows in App Configuration.
+  To install again within 48 hours, use a different short name.
+
+For the SPFx team: [docs/SPFX-ONE-CLICK-SETUP.md](docs/SPFX-ONE-CLICK-SETUP.md).
